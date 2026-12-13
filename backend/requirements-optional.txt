@@ -1,0 +1,3 @@
+# Optional enhanced parsers (install if you want Docling layout models or Whisper transcription)
+docling>=2.0.0
+faster-whisper>=1.1.0

@@ -1,0 +1,37 @@
+# Core API & Server
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+pydantic-settings>=2.6.0
+python-dotenv>=1.0.1
+httpx>=0.27.2
+sse-starlette>=2.1.3
+
+# Local Storage & File Watching
+qdrant-client>=1.12.0
+watchdog>=5.0.0
+
+# AI Providers (Local Ollama via httpx + Optional Cloud Gemini)
+google-genai>=1.0.0
+
+# Universal Document & Data Parsers
+pymupdf>=1.24.0
+rapidocr-onnxruntime>=1.4.0
+markitdown>=0.1.0
+python-docx>=1.1.2
+python-pptx>=1.0.2
+pandas>=2.2.0
+openpyxl>=3.1.5
+beautifulsoup4>=4.12.3
+pillow>=10.4.0
+
+# Local Cross-Encoder Reranking
+flashrank>=0.2.10
+
+# Testing
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
+
+# Optional heavy/native dependencies (uncomment or install via requirements-optional.txt):
+# docling>=2.0.0
+# faster-whisper>=1.1.0

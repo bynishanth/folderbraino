@@ -1,0 +1,29 @@
+# Python environments & caches
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Node / Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# Local secrets & user index databases (NEVER commit local data)
+.env
+.folderbrain_data/
+.folderbraino_data/
+.folderbrain_cache/
+*.db
+*.db-wal
+*.db-shm
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
