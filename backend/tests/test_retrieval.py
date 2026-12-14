@@ -160,3 +160,10 @@ def test_hybrid_retrieval_with_filters_and_multimodal_rag(tmp_path: Path) -> Non
         assert len(hits_b) == 1
         assert hits_b[0]["filename"] == "bayes.md"
         assert hits_b[0]["score"] > 0.1
+
+        # Delete specific file from index via API (keeps file on disk, purges from index)
+        bayes_path = str((folder_b / "bayes.md").resolve())
+        del_resp = client.post("/api/files/delete", json={"file_paths": [bayes_path]})
+        assert del_resp.status_code == 200
+        assert client.get("/api/files").json() == []
+        assert (folder_b / "bayes.md").exists()

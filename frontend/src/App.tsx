@@ -14,6 +14,7 @@ import {
 import {
   analyzeModels,
   autoConfigureModels,
+  deleteFilesFromIndex,
   getFiles,
   getSettings,
   getSyncStatus,
@@ -162,6 +163,23 @@ export function App() {
         ? prev.filter((p) => p !== filePath)
         : [...prev, filePath]
     );
+  };
+
+  const handleDeleteFiles = async (filePaths: string[], deleteAll = false) => {
+    setScanError(null);
+    try {
+      const st = await deleteFilesFromIndex(filePaths, deleteAll);
+      setSyncState(st);
+      if (deleteAll) {
+        setSelectedFilePaths([]);
+      } else {
+        const deletedSet = new Set(filePaths);
+        setSelectedFilePaths((prev) => prev.filter((p) => !deletedSet.has(p)));
+      }
+      await refreshFiles();
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Delete failed');
+    }
   };
 
   const handleQuickAutoConfigure = async () => {
@@ -398,6 +416,7 @@ export function App() {
           selectedFilePaths={selectedFilePaths}
           onToggleFileSelect={handleToggleFileSelect}
           onClearSelectedFiles={() => setSelectedFilePaths([])}
+          onDeleteFiles={handleDeleteFiles}
           onScanFolder={handleScanFolder}
           onToggleWatcher={handleToggleWatcher}
           onOpenSettings={() => setSettingsOpen(true)}

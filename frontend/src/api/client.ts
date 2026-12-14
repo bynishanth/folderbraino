@@ -70,6 +70,17 @@ export async function getFiles(params?: {
   return jsonFetch<FileRecord[]>(`/api/files${queryStr ? `?${queryStr}` : ''}`);
 }
 
+export async function deleteFilesFromIndex(
+  file_paths: string[],
+  delete_all = false
+): Promise<SyncProgressState> {
+  return jsonFetch<SyncProgressState>('/api/files/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file_paths, delete_all }),
+  });
+}
+
 export async function getSettings(): Promise<SettingsPublic> {
   return jsonFetch<SettingsPublic>('/api/settings');
 }

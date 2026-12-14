@@ -56,9 +56,13 @@ class IndexingEngine:
     async def start(self) -> None:
         if self._running:
             return
-        # Recover any files left in 'indexing' state after an abrupt server stop
-        for rec in self.sqlite.list_files(status="indexing"):
-            self.sqlite.update_file_status(rec.file_path, "pending")
+        # Recover interrupted files cleanly on startup
+        for rec in self.sqlite.list_files():
+            if rec.status in ("indexing", "pending"):
+                if rec.chunk_count > 0:
+                    self.sqlite.update_file_status(rec.file_path, "indexed")
+                elif Path(rec.file_path).exists():
+                    await self._queue.put(("index", Path(rec.file_path), False))
         self._running = True
         concurrency = max(2, self._get_settings().index_concurrency)
         for i in range(concurrency):
@@ -256,6 +260,35 @@ class IndexingEngine:
 
     async def enqueue_delete(self, file_path: Path) -> None:
         await self._queue.put(("delete", file_path.resolve(), False))
+
+    async def delete_files_from_index(
+        self, file_paths: list[str], delete_all: bool = False
+    ) -> SyncProgressState:
+        """Immediately purge selected files (or entire index) from SQLite, Qdrant, and cache."""
+        if delete_all:
+            self._epoch += 1
+            while not self._queue.empty():
+                try:
+                    self._queue.get_nowait()
+                    self._queue.task_done()
+                except asyncio.QueueEmpty:
+                    break
+            old_assets = self.sqlite.clear_all_index_data()
+            self._delete_asset_files(old_assets)
+            self.qdrant.clear_all_collections()
+            self._session_total = 0
+            self._session_processed = 0
+            self._emit("file_deleted", {"delete_all": True})
+            return self.get_progress_state()
+
+        for raw_path in file_paths:
+            await self._purge_file(Path(raw_path))
+        counts = self.sqlite.get_counts()
+        self._session_total = counts["total_files"]
+        self._session_processed = (
+            counts["indexed_files"] + counts["failed_files"] + counts["skipped_files"]
+        )
+        return self.get_progress_state()
 
     async def wait_until_idle(self) -> None:
         await self._queue.join()

@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from backend.config import Settings, get_settings, mask_secret
 from backend.models.schemas import (
     ChatRequest,
+    DeleteFilesRequest,
     FileRecord,
     FileStatus,
     IndexStats,
@@ -272,6 +273,12 @@ def create_app(base_settings: Settings | None = None) -> FastAPI:
     ) -> list[FileRecord]:
         return container.sqlite.list_files(
             status=status, file_type=file_type, search=search
+        )
+
+    @app.post("/api/files/delete", response_model=SyncProgressState)
+    async def delete_files(req: DeleteFilesRequest) -> SyncProgressState:
+        return await container.engine.delete_files_from_index(
+            file_paths=req.file_paths, delete_all=req.delete_all
         )
 
     # ------------------------------------------------------------------

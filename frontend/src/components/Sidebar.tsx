@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Search,
   Square,
+  Trash2,
   Wrench,
 } from 'lucide-react';
 import type { FileRecord, FileStatus, SyncProgressState } from '../types';
@@ -32,6 +33,7 @@ interface SidebarProps {
   selectedFilePaths: string[];
   onToggleFileSelect: (filePath: string) => void;
   onClearSelectedFiles: () => void;
+  onDeleteFiles: (filePaths: string[], deleteAll?: boolean) => Promise<void>;
   onScanFolder: (folderPath: string, forceReindex?: boolean) => Promise<void>;
   onToggleWatcher: (enabled: boolean) => Promise<void>;
   onOpenSettings: () => void;
@@ -127,6 +129,7 @@ export function Sidebar({
   selectedFilePaths,
   onToggleFileSelect,
   onClearSelectedFiles,
+  onDeleteFiles,
   onScanFolder,
   onToggleWatcher,
   onOpenSettings,
@@ -140,6 +143,7 @@ export function Sidebar({
   const [expandedErrorPath, setExpandedErrorPath] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const displayFolder = folderInput || syncState.active_folder || '';
 
@@ -259,7 +263,7 @@ export function Sidebar({
               {fileIcon(file.file_category)}
               <span className="truncate">{child.name}</span>
             </button>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               {file.chunk_count > 0 && (
                 <span className="text-[10px] text-zinc-400 tabular-nums">
                   {file.chunk_count}c
@@ -275,6 +279,17 @@ export function Sidebar({
                 className="inline-flex items-center"
               >
                 {statusBadge(file.status, file.error_message)}
+              </button>
+              <button
+                type="button"
+                title={`Remove ${child.name} from index (keeps file on disk)`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void onDeleteFiles([file.file_path], false);
+                }}
+                className="p-0.5 rounded text-zinc-400 opacity-60 group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -461,11 +476,60 @@ export function Sidebar({
         </div>
 
         {selectedFilePaths.length > 0 && (
-          <div className="flex items-center justify-between rounded-md bg-indigo-500/10 px-2 py-1 text-[11px] text-indigo-600 dark:text-indigo-400">
+          <div className="flex items-center justify-between gap-2 rounded-md bg-indigo-500/10 px-2 py-1 text-[11px] text-indigo-600 dark:text-indigo-400">
             <span>{selectedFilePaths.length} file(s) scoped</span>
-            <button onClick={onClearSelectedFiles} className="hover:underline font-medium">
-              Clear
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void onDeleteFiles(selectedFilePaths, false)}
+                className="inline-flex items-center gap-1 text-rose-500 hover:underline font-medium"
+                title="Remove selected files from index (keeps files on disk)"
+              >
+                <Trash2 className="w-3 h-3" />
+                Delete
+              </button>
+              <button onClick={onClearSelectedFiles} className="hover:underline font-medium">
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
+        {files.length > 0 && (
+          <div className="flex items-center justify-between text-[11px] text-zinc-500">
+            <span>{filteredFiles.length} shown</span>
+            {confirmClearAll ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmClearAll(false);
+                    void onDeleteFiles([], true);
+                  }}
+                  className="text-rose-500 font-semibold hover:underline"
+                >
+                  Confirm clear index
+                </button>
+                <span>·</span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearAll(false)}
+                  className="hover:underline"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClearAll(true)}
+                className="inline-flex items-center gap-1 text-zinc-500 hover:text-rose-500 transition-colors"
+                title="Remove all indexed files from FolderBraino index (keeps files on disk)"
+              >
+                <Trash2 className="w-3 h-3" />
+                Delete all
+              </button>
+            )}
           </div>
         )}
       </div>

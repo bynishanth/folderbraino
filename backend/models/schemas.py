@@ -69,6 +69,11 @@ class WatcherToggleRequest(BaseModel):
     folder_path: str | None = None
 
 
+class DeleteFilesRequest(BaseModel):
+    file_paths: list[str] = Field(default_factory=list)
+    delete_all: bool = False
+
+
 class SyncProgressState(BaseModel):
     active_folder: str | None = None
     watcher_enabled: bool = False
