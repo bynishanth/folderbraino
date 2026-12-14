@@ -1,8 +1,9 @@
-"""Fast local CPU OCR via RapidOCR (ONNX) with image downscaling & serialized inference."""
+"""Fast local CPU OCR: Windows native OCR (winocr, ~0.1s/page) with RapidOCR fallback."""
 
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from pathlib import Path
 
@@ -16,7 +17,42 @@ _OCR_ENGINE = None
 _OCR_UNAVAILABLE = False
 
 
-def _get_ocr():
+def _run_winocr_sync(image_path: Path) -> str | None:
+    """Use Windows 10/11 built-in Media.Ocr (~0.1s/page) if available."""
+    if os.name != "nt":
+        return None
+    try:
+        import winocr
+    except ImportError:
+        return None
+
+    try:
+        with Image.open(image_path) as im:
+            rgb = im.convert("RGB")
+            # Downscale huge scans slightly while keeping crisp text
+            w, h = rgb.size
+            if max(w, h) > 1600:
+                scale = 1600 / float(max(w, h))
+                rgb = rgb.resize(
+                    (max(1, int(w * scale)), max(1, int(h * scale))),
+                    Image.Resampling.BILINEAR,
+                )
+            res = winocr.recognize_pil_sync(rgb, lang="en")
+        raw = str((res or {}).get("text", "") or "").strip()
+        if not raw:
+            return ""
+        lines = [
+            ln.strip()
+            for ln in raw.splitlines()
+            if ln.strip() and "camscanner" not in ln.lower()
+        ]
+        return "\n".join(lines).strip()
+    except Exception as exc:
+        logger.debug("WinOCR fallback to RapidOCR on %s: %s", image_path.name, exc)
+        return None
+
+
+def _get_rapid_ocr():
     global _OCR_ENGINE, _OCR_UNAVAILABLE
     if _OCR_UNAVAILABLE:
         return None
@@ -34,12 +70,15 @@ def _get_ocr():
 
 
 def run_local_ocr_sync(image_path: Path, max_dim: int = 1024) -> str:
-    """Extract readable text lines from an image synchronously using RapidOCR."""
-    engine = _get_ocr()
+    """Extract readable text lines from an image using WinOCR (primary) or RapidOCR (fallback)."""
+    win_txt = _run_winocr_sync(image_path)
+    if win_txt is not None:
+        return win_txt
+
+    engine = _get_rapid_ocr()
     if engine is None:
         return ""
     try:
-        # Downscale oversized CamScanner/phone images so CPU OCR runs ~4-5x faster
         img_input: str | object = str(image_path)
         try:
             with Image.open(image_path) as im:

@@ -169,6 +169,8 @@ class IndexingEngine:
             self.sqlite.set_state("active_folder", str(target))
 
             disk_files = await asyncio.to_thread(scan_directory, target)
+            # Process smaller files first so progress bar advances immediately
+            disk_files.sort(key=lambda p: p.stat().st_size if p.exists() else 0)
             disk_path_strs = {str(p) for p in disk_files}
 
             # Purge deleted files no longer on disk
@@ -371,7 +373,7 @@ class IndexingEngine:
             # Compute embeddings before committing chunks so failed embeddings don't leave orphan SQLite chunks
             vectors: list[list[float]] = []
             if chunks:
-                batch_size = 16
+                batch_size = 64
                 for i in range(0, len(chunks), batch_size):
                     batch_texts = [c.content for c in chunks[i : i + batch_size]]
                     batch_vecs = await provider.embed_texts(batch_texts)

@@ -14,6 +14,7 @@ from backend.models.schemas import (
     ModelAnalysisResponse,
     RecommendedModel,
 )
+from backend.providers.fastembed_helper import is_fastembed_model
 
 _EMBED_HINTS = ("embed", "nomic", "bge", "minilm", "e5-", "snowflake-arctic")
 _VISION_HINTS = ("vision", "-vl", "vl:", "llava", "minicpm-v", "moondream", "gemma3", "pixtral")
@@ -168,8 +169,31 @@ async def analyze_models(settings: Settings) -> ModelAnalysisResponse:
             issues.append(f"Ollama is not reachable at {base_url}: {exc}")
             suggestions.append("Start Ollama (`ollama serve`) or switch to Cloud Gemini mode in Settings.")
 
+    # Include built-in fast ONNX embedder if fastembed is installed
+    try:
+        import fastembed  # noqa: F401
+
+        installed_models.insert(
+            0,
+            AnalyzedModel(
+                name="fastembed/bge-small-en-v1.5",
+                size_bytes=33 * 1024 * 1024,
+                family="bge-onnx",
+                parameter_size="33M (INT8)",
+                quantization="ONNX",
+                capabilities=["embedding"],
+                supports_embedding=True,
+                supports_vision=False,
+                supports_chat=False,
+            ),
+        )
+    except ImportError:
+        pass
+
     installed_names = [m.name for m in installed_models]
-    embed_ready = any(_model_matches(n, settings.ollama_embed_model) for n in installed_names)
+    embed_ready = is_fastembed_model(settings.ollama_embed_model) or any(
+        _model_matches(n, settings.ollama_embed_model) for n in installed_names
+    )
     chat_ready = any(_model_matches(n, settings.ollama_chat_model) for n in installed_names)
     vision_ready = any(_model_matches(n, settings.ollama_vision_model) for n in installed_names)
 
@@ -196,10 +220,17 @@ async def analyze_models(settings: Settings) -> ModelAnalysisResponse:
 
     recommended_catalog = [
         RecommendedModel(
+            name="fastembed/bge-small-en-v1.5",
+            role="embedding",
+            size_hint="33 MB (Built-in)",
+            reason="Ultra-fast in-process CPU embeddings (~160x faster than Ollama HTTP).",
+            installed=any(_model_matches(n, "fastembed/bge-small-en-v1.5") for n in installed_names),
+        ),
+        RecommendedModel(
             name="nomic-embed-text",
             role="embedding",
             size_hint="274 MB",
-            reason="Fast, accurate local vector embeddings (required for indexing).",
+            reason="Ollama 768-dim local embeddings.",
             installed=any(_model_matches(n, "nomic-embed-text") for n in installed_names),
         ),
         RecommendedModel(

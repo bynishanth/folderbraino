@@ -103,21 +103,30 @@ def _extract_pdf_text_and_images_sync(
                     if raw_txt:
                         page_parts.append(raw_txt)
                     try:
-                        tables = page.find_tables()
-                        for t in tables.tables:
-                            rows = t.extract()
-                            if rows and len(rows) >= 1:
-                                header = [str(c or "").replace("\n", " ").strip() for c in rows[0]]
-                                md_lines = [
-                                    "| " + " | ".join(header) + " |",
-                                    "| " + " | ".join("---" for _ in header) + " |",
-                                ]
-                                for r in rows[1:]:
-                                    cells = [str(c or "").replace("\n", " ").strip() for c in r]
-                                    while len(cells) < len(header):
-                                        cells.append("")
-                                    md_lines.append("| " + " | ".join(cells[: len(header)]) + " |")
-                                page_parts.append("\n".join(md_lines))
+                        if raw_txt and len(raw_txt) >= 20:
+                            drawings = page.get_drawings()
+                            if 6 <= len(drawings) <= 50:
+                                line_cnt = sum(
+                                    1
+                                    for d in drawings
+                                    if any(it[0] == "l" for it in d.get("items", ()))
+                                )
+                                if line_cnt >= 8:
+                                    tables = page.find_tables(strategy="lines_strict")
+                                    for t in tables.tables:
+                                        rows = t.extract()
+                                        if rows and len(rows) >= 1:
+                                            header = [str(c or "").replace("\n", " ").strip() for c in rows[0]]
+                                            md_lines = [
+                                                "| " + " | ".join(header) + " |",
+                                                "| " + " | ".join("---" for _ in header) + " |",
+                                            ]
+                                            for r in rows[1:]:
+                                                cells = [str(c or "").replace("\n", " ").strip() for c in r]
+                                                while len(cells) < len(header):
+                                                    cells.append("")
+                                                md_lines.append("| " + " | ".join(cells[: len(header)]) + " |")
+                                            page_parts.append("\n".join(md_lines))
                     except Exception:
                         pass
 
@@ -232,31 +241,41 @@ async def parse_pdf(
         if is_sc or vision_enabled or scanned_count == 0
     ]
 
-    for idx, (page_num, img_path, is_scanned_page) in enumerate(process_list, start=1):
-        asset_paths.append(str(img_path))
-        if progress_cb and (idx == 1 or idx % 5 == 0 or idx == len(process_list)):
-            progress_cb(f"{file_path.name} (OCR {idx}/{len(process_list)} · p.{page_num})")
+    ocr_sem = asyncio.Semaphore(4)
+    vision_sem = asyncio.Semaphore(2)
+    vision_lock = asyncio.Lock()
+    completed = 0
+    total_imgs = len(process_list)
 
-        # Only run CPU OCR on scanned pages or when vision isn't handling it (or always for standalone OCR accuracy)
+    async def _process_image(page_num: int, img_path: Path, is_scanned_page: bool) -> ParsedSection | None:
+        nonlocal completed, vision_disabled_reason
         ocr_text = ""
-        if is_scanned_page or not vision_enabled or len(process_list) <= 20:
-            ocr_text = await asyncio.to_thread(run_local_ocr_sync, img_path)
+        if is_scanned_page or not vision_enabled or total_imgs <= 20:
+            async with ocr_sem:
+                ocr_text = await asyncio.to_thread(run_local_ocr_sync, img_path)
 
         vision_caption = ""
         if vision_disabled_reason is None:
-            try:
-                vision_caption = await provider.caption_image(
-                    img_path,
-                    IMAGE_CAPTION_PROMPT,
-                    context_hint=f"Extracted from PDF '{file_path.name}' on Page {page_num}",
-                )
-            except Exception as exc:
-                err_str = str(exc)
-                lower_err = err_str.lower()
-                if "not found" in lower_err or "cannot connect" in lower_err or "missing" in lower_err:
-                    vision_disabled_reason = err_str
-                else:
-                    logger.warning("Vision captioning failed for %s: %s", img_path.name, err_str)
+            async with vision_sem:
+                if vision_disabled_reason is None:
+                    try:
+                        vision_caption = await provider.caption_image(
+                            img_path,
+                            IMAGE_CAPTION_PROMPT,
+                            context_hint=f"Extracted from PDF '{file_path.name}' on Page {page_num}",
+                        )
+                    except Exception as exc:
+                        err_str = str(exc)
+                        lower_err = err_str.lower()
+                        if "not found" in lower_err or "cannot connect" in lower_err or "missing" in lower_err:
+                            async with vision_lock:
+                                vision_disabled_reason = err_str
+                        else:
+                            logger.warning("Vision captioning failed for %s: %s", img_path.name, err_str)
+
+        completed += 1
+        if progress_cb and (completed == 1 or completed % 5 == 0 or completed == total_imgs):
+            progress_cb(f"{file_path.name} (OCR {completed}/{total_imgs} · p.{page_num})")
 
         parts: list[str] = []
         if ocr_text:
@@ -266,17 +285,22 @@ async def parse_pdf(
 
         combined = "\n\n".join(parts).strip()
         if not combined:
-            continue
+            return None
 
         loc = f"Page {page_num}" if is_scanned_page else f"Page {page_num} (Figure)"
-        sections.append(
-            ParsedSection(
-                text=combined,
-                location=loc,
-                image_path=str(img_path),
-                metadata={"page": page_num, "figure": img_path.name, "ocr": bool(ocr_text)},
-            )
+        return ParsedSection(
+            text=combined,
+            location=loc,
+            image_path=str(img_path),
+            metadata={"page": page_num, "figure": img_path.name, "ocr": bool(ocr_text)},
         )
+
+    asset_paths.extend(str(p) for _, p, _ in process_list)
+    if process_list:
+        results = await asyncio.gather(
+            *(_process_image(pg, p, is_sc) for pg, p, is_sc in process_list)
+        )
+        sections.extend(sec for sec in results if sec is not None)
 
     if not sections:
         raise RuntimeError(

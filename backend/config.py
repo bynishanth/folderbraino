@@ -28,9 +28,9 @@ class Settings(BaseSettings):
 
     provider_mode: Literal["ollama", "gemini"] = Field(default="ollama")
 
-    # Local Ollama settings
+    # Local Ollama & FastEmbed Settings
     ollama_base_url: str = Field(default="http://localhost:11434")
-    ollama_embed_model: str = Field(default="nomic-embed-text")
+    ollama_embed_model: str = Field(default="fastembed/bge-small-en-v1.5")
     ollama_chat_model: str = Field(default="llama3.2-vision")
     ollama_vision_model: str = Field(default="llama3.2-vision")
 

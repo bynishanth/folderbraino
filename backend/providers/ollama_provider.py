@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from collections.abc import AsyncIterator
@@ -11,17 +12,18 @@ import httpx
 
 from backend.models.schemas import ProviderHealth, ProviderMode
 from backend.providers.base import AIProvider, ProviderError
+from backend.providers.fastembed_helper import embed_with_fastembed_sync, is_fastembed_model
 
 
 class OllamaProvider(AIProvider):
-    """Local Ollama REST provider for embeddings, vision captioning, and chat."""
+    """Local Ollama REST provider (with fast in-process FastEmbed ONNX support)."""
 
     mode: ProviderMode = "ollama"
 
     def __init__(
         self,
         base_url: str = "http://localhost:11434",
-        embed_model: str = "nomic-embed-text",
+        embed_model: str = "fastembed/bge-small-en-v1.5",
         chat_model: str = "llama3.2-vision",
         vision_model: str = "llama3.2-vision",
         timeout: float = 240.0,
@@ -35,6 +37,16 @@ class OllamaProvider(AIProvider):
     async def embed_texts(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+
+        if is_fastembed_model(self.embed_model):
+            try:
+                return await asyncio.to_thread(
+                    embed_with_fastembed_sync, texts, self.embed_model
+                )
+            except Exception as exc:
+                raise ProviderError(
+                    f"FastEmbed local embedding failed ({self.embed_model}): {exc}"
+                ) from exc
 
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             # Prefer modern /api/embed batch endpoint
@@ -208,7 +220,9 @@ class OllamaProvider(AIProvider):
                         details=f"Ollama responded with HTTP {resp.status_code}",
                     )
                 models = [m.get("name", "") for m in resp.json().get("models", []) if m.get("name")]
-                required = {self.embed_model, self.chat_model, self.vision_model}
+                required = {self.chat_model, self.vision_model}
+                if not is_fastembed_model(self.embed_model):
+                    required.add(self.embed_model)
                 missing = [
                     req
                     for req in required
