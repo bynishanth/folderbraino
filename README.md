@@ -9,7 +9,7 @@ Your attached folders stay **100% untouched (read-only)**—all indexes and extr
 ## Key Features
 
 - **100% Localhost-First Privacy**: Runs completely locally via built-in **FastEmbed** (`fastembed/bge-small-en-v1.5` quantized ONNX embeddings), **Ollama** (`qwen2.5:1.5b` ultra-fast CPU mode / `qwen2.5:3b` / `llama3.2-vision`), local persistent **Qdrant** (on-disk, no Docker), **SQLite FTS5** BM25, **WinOCR** (Windows `Media.Ocr`) + **RapidOCR**, and **FlashRank** reranking.
-- **Optional Cloud Mode**: Switch to **Google Gemini API** (`gemini-embedding-001` + `gemini-2.5-flash`) inside **Settings** whenever you want fast cloud ingestion without a GPU.
+- **Optional Cloud Mode**: Switch to **Google Gemini API** (`gemini-embedding-001` + `gemini-3.5-flash-lite`) inside **Settings** whenever you want fast cloud ingestion without a GPU.
 - **Built-in Live Model Analyzer & 1-Click Pull**: Inspect installed Ollama models, check capability readiness (`EMBED`, `VISION`, `CHAT`), auto-configure the best installed models, or pull missing models directly from the web UI.
 - **Universal File Parsers**:
   - **PDFs (`.pdf`)**: `docling` / `pymupdf` text extraction + guarded `lines_strict` table detection + automatic local **WinOCR / RapidOCR** on scanned pages & figures + optional Vision LLM figure captioning.

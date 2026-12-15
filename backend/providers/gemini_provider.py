@@ -19,8 +19,8 @@ class GeminiProvider(AIProvider):
         self,
         api_key: str,
         embed_model: str = "gemini-embedding-001",
-        chat_model: str = "gemini-2.5-flash",
-        vision_model: str = "gemini-2.5-flash",
+        chat_model: str = "gemini-3.5-flash-lite",
+        vision_model: str = "gemini-3.5-flash-lite",
     ) -> None:
         self.api_key = api_key.strip()
         self.embed_model = embed_model

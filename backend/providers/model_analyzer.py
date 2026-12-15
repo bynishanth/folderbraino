@@ -95,11 +95,11 @@ async def analyze_models(settings: Settings) -> ModelAnalysisResponse:
                 installed=any(_model_matches(m.name, "gemini-embedding-001") for m in installed),
             ),
             RecommendedModel(
-                name="gemini-2.5-flash",
+                name="gemini-3.5-flash-lite",
                 role="vision",
                 size_hint="Cloud API",
                 reason="Fast multimodal chat + image/PDF figure OCR.",
-                installed=any(_model_matches(m.name, "gemini-2.5-flash") for m in installed),
+                installed=any(_model_matches(m.name, "gemini-3.5-flash-lite") for m in installed),
             ),
         ]
         return ModelAnalysisResponse(

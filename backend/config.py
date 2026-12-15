@@ -37,8 +37,8 @@ class Settings(BaseSettings):
     # Cloud Gemini settings (explicit opt-in)
     gemini_api_key: str = Field(default="")
     gemini_embed_model: str = Field(default="gemini-embedding-001")
-    gemini_chat_model: str = Field(default="gemini-2.5-flash")
-    gemini_vision_model: str = Field(default="gemini-2.5-flash")
+    gemini_chat_model: str = Field(default="gemini-3.5-flash-lite")
+    gemini_vision_model: str = Field(default="gemini-3.5-flash-lite")
 
     # Storage & ingestion settings
     data_dir: Path = Field(default=PROJECT_ROOT / ".folderbrain_data")
