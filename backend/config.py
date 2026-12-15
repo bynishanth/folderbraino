@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # Local Ollama & FastEmbed Settings
     ollama_base_url: str = Field(default="http://localhost:11434")
     ollama_embed_model: str = Field(default="fastembed/bge-small-en-v1.5")
-    ollama_chat_model: str = Field(default="llama3.2-vision")
+    ollama_chat_model: str = Field(default="qwen2.5:1.5b")
     ollama_vision_model: str = Field(default="llama3.2-vision")
 
     # Cloud Gemini settings (explicit opt-in)

@@ -48,9 +48,8 @@ Pop-Location
 
 Write-Host ""
 Write-Host "Setup complete! Next steps:" -ForegroundColor Green
-Write-Host "  1. (For Local Mode) Install Ollama and pull models:"
-Write-Host "       ollama pull nomic-embed-text"
-Write-Host "       ollama pull qwen2.5:3b"
-Write-Host "     (Optional for Vision OCR: ollama pull qwen2.5vl:3b)"
+Write-Host "  1. (For Local Mode) Install Ollama and pull a fast chat model:"
+Write-Host "       ollama pull qwen2.5:1.5b   # Fast CPU/16GB RAM (or qwen2.5:3b)"
+Write-Host "     (Embeddings via FastEmbed + Windows OCR work out of the box; optional Vision: ollama pull qwen2.5vl:3b)"
 Write-Host "  2. Launch FolderBraino:"
 Write-Host "       .\start.ps1"
