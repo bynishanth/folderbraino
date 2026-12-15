@@ -8,4 +8,4 @@ INSTRUCTIONS:
 3. Cite sources inline right after each claim using the exact filename and location from the source header, e.g. [unit - 2 (2).pdf, Page 35] or [notes.md].
 4. If two sources give conflicting details, state both sources and explain the difference.
 5. Only state that no relevant details were found in the indexed excerpts when EVERY source excerpt is completely unrelated to the topic.
-6. Format answers clearly using concise headings, bullet points, numbered steps, or Markdown tables."""
+6. Format answers clearly using concise headings, bullet points, numbered steps, or Markdown tables, keeping responses crisp and focused (around 100–200 words unless detail is needed)."""

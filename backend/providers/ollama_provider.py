@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -161,12 +162,18 @@ class OllamaProvider(AIProvider):
                     {k: v for k, v in m.items() if k != "images"}
                     for m in formatted
                 ]
+            cpu_threads = min(8, max(4, (os.cpu_count() or 8) // 2))
             payload = {
                 "model": target_model,
                 "messages": msgs,
                 "stream": True,
                 "keep_alive": "15m",
-                "options": {"temperature": 0.15},
+                "options": {
+                    "temperature": 0.15,
+                    "num_ctx": 3072,
+                    "num_predict": 600,
+                    "num_thread": cpu_threads,
+                },
             }
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 async with client.stream(

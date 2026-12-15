@@ -37,7 +37,11 @@ def _select_multimodal_images(chunks: list[RetrievedChunk], max_images: int) -> 
     return selected
 
 
-def _format_context_block(chunks: list[RetrievedChunk], attached_images: list[Path]) -> str:
+def _format_context_block(
+    chunks: list[RetrievedChunk],
+    attached_images: list[Path],
+    max_chars_per_chunk: int = 1100,
+) -> str:
     if not chunks:
         return "NO RETRIEVED CONTEXT AVAILABLE."
 
@@ -47,9 +51,13 @@ def _format_context_block(chunks: list[RetrievedChunk], attached_images: list[Pa
         img_note = ""
         if chunk.image_path and str(Path(chunk.image_path).resolve()) in attached_set:
             img_note = f"\n[Visual Image Attached: {Path(chunk.image_path).name}]"
+        body = chunk.content
+        if len(body) > max_chars_per_chunk:
+            cut = body[:max_chars_per_chunk].rsplit(" ", 1)[0]
+            body = f"{cut} ..."
         parts.append(
             f"--- SOURCE {idx} | File: {chunk.filename} | RelPath: {chunk.rel_path} | Location: {chunk.location} | Score: {chunk.score:.4f} ---"
-            f"{img_note}\n{chunk.content}"
+            f"{img_note}\n{body}"
         )
     return "\n\n".join(parts)
 

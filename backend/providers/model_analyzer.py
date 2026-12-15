@@ -248,10 +248,17 @@ async def analyze_models(settings: Settings) -> ModelAnalysisResponse:
             installed=any(_model_matches(n, "llama3.2-vision") for n in installed_names),
         ),
         RecommendedModel(
+            name="qwen2.5:1.5b",
+            role="chat",
+            size_hint="986 MB",
+            reason="Ultra-fast laptop CPU chat model (ideal for 16 GB RAM + integrated GPU).",
+            installed=any(_model_matches(n, "qwen2.5:1.5b") for n in installed_names),
+        ),
+        RecommendedModel(
             name="qwen2.5:3b",
             role="chat",
             size_hint="1.9 GB",
-            reason="Fast lightweight text Q&A model.",
+            reason="Balanced local text Q&A model.",
             installed=any(_model_matches(n, "qwen2.5:3b") for n in installed_names),
         ),
     ]
