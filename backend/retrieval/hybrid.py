@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Callable
 from urllib.parse import quote
 
@@ -15,6 +16,24 @@ from backend.storage.qdrant_store import QdrantStore
 from backend.storage.sqlite_store import SQLiteStore
 
 logger = logging.getLogger(__name__)
+
+
+_COMPARE_RE = re.compile(
+    r"(?:difference(?:s)?\s+between|distinguish\s+between|compare)\s+(.+?)\s+(?:and|vs\.?|versus)\s+(.+?)(?:[?.!]|$)"
+    r"|^(.+?)\s+(?:vs\.?|versus)\s+(.+?)(?:[?.!]|$)",
+    re.IGNORECASE,
+)
+
+
+def _split_comparison_sides(query: str) -> list[str]:
+    """Extract individual subjects from comparison queries (e.g. 'difference between A* and AO*')."""
+    m = _COMPARE_RE.search(query.strip())
+    if not m:
+        return []
+    a = (m.group(1) or m.group(3) or "").strip(" ?.!,'\"")
+    b = (m.group(2) or m.group(4) or "").strip(" ?.!,'\"")
+    sides = [s for s in (a, b) if s and s.lower() != query.strip().lower()]
+    return sides
 
 
 def reciprocal_rank_fusion(
@@ -100,20 +119,71 @@ class HybridRetriever:
         bm25_task = asyncio.to_thread(
             self.sqlite.search_bm25, query, settings.bm25_top_k, filters, active_folder
         )
+        comp_sides = _split_comparison_sides(query)
+        sub_tasks = [
+            (
+                self._dense_search(side, max(8, settings.dense_top_k // 2), filters),
+                asyncio.to_thread(
+                    self.sqlite.search_bm25,
+                    side,
+                    max(8, settings.bm25_top_k // 2),
+                    filters,
+                    active_folder,
+                ),
+            )
+            for side in comp_sides
+        ]
+
         dense_results, bm25_results = await asyncio.gather(dense_task, bm25_task)
+        sub_dense_lists: list[list[RetrievedChunk]] = []
+        sub_bm25_lists: list[list[RetrievedChunk]] = []
+        if sub_tasks:
+            flat_results = await asyncio.gather(
+                *(coro for pair in sub_tasks for coro in pair)
+            )
+            for i in range(0, len(flat_results), 2):
+                sub_dense_lists.append(flat_results[i])
+                sub_bm25_lists.append(flat_results[i + 1])
 
         # Strictly guard against stale vectors from a previously indexed folder
         valid_paths = {f.file_path for f in self.sqlite.list_files(status="indexed")}
         if valid_paths:
             dense_results = [c for c in dense_results if c.file_path in valid_paths]
             bm25_results = [c for c in bm25_results if c.file_path in valid_paths]
+            sub_dense_lists = [
+                [c for c in lst if c.file_path in valid_paths] for lst in sub_dense_lists
+            ]
+            sub_bm25_lists = [
+                [c for c in lst if c.file_path in valid_paths] for lst in sub_bm25_lists
+            ]
 
         fused = reciprocal_rank_fusion(dense_results, bm25_results, k=60)
-        top_candidates = fused[: settings.rerank_top_n]
+        if sub_dense_lists or sub_bm25_lists:
+            seen_ids = {c.chunk_id for c in fused}
+            for lst in (*sub_dense_lists, *sub_bm25_lists):
+                for c in lst[:5]:
+                    if c.chunk_id not in seen_ids:
+                        seen_ids.add(c.chunk_id)
+                        fused.append(c)
+            # Ensure top sub-query matches enter the reranker candidate window
+            boosted: list[RetrievedChunk] = []
+            boosted_ids: set[str] = set()
+            for lst in (*sub_dense_lists, *sub_bm25_lists):
+                for c in lst[:3]:
+                    if c.chunk_id not in boosted_ids:
+                        boosted_ids.add(c.chunk_id)
+                        boosted.append(c)
+            for c in fused:
+                if c.chunk_id not in boosted_ids:
+                    boosted_ids.add(c.chunk_id)
+                    boosted.append(c)
+            top_candidates = boosted[: max(settings.rerank_top_n, 24)]
+        else:
+            top_candidates = fused[: settings.rerank_top_n]
         reranked = await self.reranker.rerank(
             query=query,
             candidates=top_candidates,
-            top_k=final_k,
+            top_k=max(final_k, 8) if comp_sides and top_k_override is None else final_k,
             enabled=settings.enable_reranker,
         )
 

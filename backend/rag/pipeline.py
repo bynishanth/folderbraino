@@ -89,7 +89,12 @@ class RagPipeline:
             yield _sse("done", {"ok": True})
             return
 
-        attached_images = _select_multimodal_images(chunks, settings.max_multimodal_images)
+        vision_ready = await provider.supports_vision()
+        attached_images = (
+            _select_multimodal_images(chunks, settings.max_multimodal_images)
+            if vision_ready
+            else []
+        )
         sources_payload = [c.model_dump() for c in chunks]
         yield _sse(
             "sources",

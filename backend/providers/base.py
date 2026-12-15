@@ -52,6 +52,10 @@ class AIProvider(ABC):
         if False:  # pragma: no cover
             yield ""
 
+    async def supports_vision(self) -> bool:
+        """Whether a multimodal vision model is currently active and ready."""
+        return bool(self.vision_model)
+
     @abstractmethod
     async def health_check(self) -> ProviderHealth:
         """Check connectivity and model availability for this provider."""

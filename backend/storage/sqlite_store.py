@@ -412,12 +412,15 @@ class SQLiteStore:
     # ------------------------------------------------------------------
 
     _STOPWORDS = {
-        "a", "an", "and", "are", "as", "at", "be", "by", "can", "define",
-        "describe", "do", "does", "explain", "for", "from", "give", "how",
-        "i", "in", "is", "it", "me", "of", "on", "or", "please", "tell",
-        "that", "the", "these", "this", "those", "to", "what", "whats",
-        "when", "where", "which", "who", "why", "with", "you", "your",
-        "answer", "question", "about", "using", "summary", "summarize",
+        "a", "an", "and", "are", "as", "at", "be", "between", "by", "can",
+        "compare", "comparison", "define", "describe", "difference", "differences",
+        "diffrent", "different", "distinguish", "do", "does", "explain", "for",
+        "from", "give", "how", "i", "in", "is", "it", "kind", "kinds", "list",
+        "me", "of", "on", "or", "please", "tell", "that", "the", "these",
+        "this", "those", "to", "type", "types", "various", "versus", "vs",
+        "what", "whats", "when", "where", "which", "who", "why", "with",
+        "you", "your", "answer", "question", "about", "using", "summary",
+        "summarize",
     }
 
     @classmethod

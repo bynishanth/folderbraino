@@ -165,6 +165,7 @@ class OllamaProvider(AIProvider):
                 "model": target_model,
                 "messages": msgs,
                 "stream": True,
+                "keep_alive": "15m",
                 "options": {"temperature": 0.15},
             }
             async with httpx.AsyncClient(timeout=self.timeout) as client:
@@ -208,6 +209,21 @@ class OllamaProvider(AIProvider):
             ) from exc
         except httpx.HTTPError as exc:
             raise ProviderError(f"Ollama streaming error: {exc}") from exc
+
+    async def supports_vision(self) -> bool:
+        if not self.vision_model:
+            return False
+        try:
+            health = await self.health_check()
+            if not health.ok:
+                return False
+            vis = self.vision_model
+            return any(
+                m == vis or m.startswith(f"{vis}:") or f"{m}:latest" == vis
+                for m in health.models_available
+            )
+        except Exception:
+            return False
 
     async def health_check(self) -> ProviderHealth:
         async with httpx.AsyncClient(timeout=5.0) as client:
